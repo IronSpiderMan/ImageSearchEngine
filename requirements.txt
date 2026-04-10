@@ -1,0 +1,13 @@
+flask
+flask-cors
+torch==2.10.0
+torchvision==0.25.0
+transformers
+faiss-cpu
+pillow
+python-dotenv
+werkzeug
+numpy
+huggingface-hub
+sentencepiece
+protobuf

@@ -1,0 +1,63 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Flask session files
+instance/
+.flask_session
+
+# Uploaded images
+uploads/*
+!uploads/.gitkeep
+
+# Vector database files
+vector_db/*.index
+vector_db/*.pkl
+vector_db/*.bak
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Python
+*.egg-info/
+dist/
+build/
+*.egg
+*.whl
+
+# Environment variables
+.env
+.env.local
+
+# Logs
+*.log
+logs/
+
+# PyCharm
+.idea/
+
+# VS Code
+.vscode/
+
+# Backup files
+*.bak
+*.backup
+
+# Temporary files
+*.tmp
+*.temp

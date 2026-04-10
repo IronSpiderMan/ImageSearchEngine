@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 智能图像检索引擎</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ant-design/icons-vue@6.1.0/dist/index.min.css">
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3f37c9;
+            --accent-color: #4895ef;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --bg-color: #f8f9fa;
+            --card-shadow: 0 10px 20px rgba(0,0,0,0.05);
+            --transition: all 0.3s cubic-bezier(.25,.8,.25,1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            color: #2b2d42;
+            padding-bottom: 50px;
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-bottom: 40px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+
+        .navbar-brand {
+            font-weight: 800;
+            color: var(--primary-color) !important;
+            letter-spacing: -0.5px;
+            font-size: 1.25rem;
+        }
+
+        .section-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            border: none;
+            margin-bottom: 30px;
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .section-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary-color), var(--accent-color));
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .section-card:hover::before {
+            opacity: 1;
+        }
+
+        .section-title {
+            font-weight: 700;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #1a1a2e;
+        }
+
+        .section-title i {
+            color: var(--primary-color);
+            font-size: 1.2em;
+        }
+
+        /* 拖拽区域样式 */
+        .drop-zone {
+            border: 2px dashed #e2e8f0;
+            border-radius: 16px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            background: linear-gradient(135deg, #fafbfc 0%, #f1f5f9 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .drop-zone::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(67, 97, 238, 0.05) 0%, rgba(72, 149, 239, 0.05) 100%);
+            opacity: 0;
+            transition: var(--transition);
+        }
+
+        .drop-zone:hover::before, .drop-zone.dragover::before {
+            opacity: 1;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--primary-color);
+            border-style: solid;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(67, 97, 238, 0.15);
+        }
+
+        .drop-zone i {
+            font-size: 52px;
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+            display: block;
+            transition: var(--transition);
+        }
+
+        .drop-zone:hover i {
+            transform: scale(1.1);
+        }
+
+        .drop-zone-text {
+            font-weight: 500;
+            color: #64748b;
+            font-size: 0.95rem;
+        }
+
+        .drop-zone-hint {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-top: 8px;
+        }
+
+        /* 图片网格样式 */
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 24px;
+        }
+
+        .image-card {
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+            transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            cursor: pointer;
+            position: relative;
+            border: 1px solid rgba(0,0,0,0.04);
+        }
+
+        .image-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 40px rgba(67, 97, 238, 0.15);
+        }
+
+        .image-card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            transition: var(--transition);
+        }
+
+        .image-card:hover img {
+            transform: scale(1.05);
+        }
+
+        .image-actions {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.7), transparent);
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 12px;
+            transform: translateY(100%);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            backdrop-filter: blur(4px);
+            z-index: 10;
+        }
+
+        .image-card:hover .image-actions {
+            transform: translateY(0);
+        }
+
+        .action-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
+            color: white;
+            font-size: 18px;
+            padding: 8px;
+            border-radius: 10px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .action-btn:hover {
+            background: var(--primary-color);
+            transform: scale(1.15);
+        }
+
+        .image-info {
+            padding: 14px;
+            background: white;
+        }
+
+        .image-filename {
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #334155;
+        }
+
+        .similarity-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 4px 12px rgba(67, 97, 238, 0.4);
+            z-index: 5;
+        }
+
+        /* 加载动画 */
+        .loader-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.9);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            backdrop-filter: blur(8px);
+        }
+
+        .spinner-border {
+            width: 3.5rem;
+            height: 3.5rem;
+            color: var(--primary-color);
+        }
+
+        .loader-text {
+            margin-top: 16px;
+            font-weight: 600;
+            color: #475569;
+            font-size: 1.1rem;
+        }
+
+        .shadow-xl {
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+
+        .quick-search-badge {
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            color: #64748b;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 500;
+            font-size: 13px;
+            border: 1px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .quick-search-badge:hover {
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);
+        }
+
+        .nav-pills .nav-link {
+            border-radius: 8px;
+            padding: 10px 20px;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        .nav-pills .nav-link.active {
+            background-color: var(--primary-color);
+        }
+
+        #modal-image {
+            border-radius: 12px;
+            max-height: 400px;
+            width: 100%;
+            object-fit: contain;
+            background: #f1f5f9;
+        }
+
+        .preview-container img {
+            max-width: 100%;
+            max-height: 150px;
+            border-radius: 8px;
+            margin-top: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* ==================== 自定义全屏裁剪器 ==================== */
+        .crop-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 10000;
+            display: none;
+            flex-direction: column;
+        }
+
+        .crop-overlay.active {
+            display: flex;
+        }
+
+        /* 裁剪器头部 */
+        .crop-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: #111;
+            border-bottom: 1px solid #222;
+        }
+
+        .crop-header-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .crop-header-title i {
+            color: var(--accent-color);
+        }
+
+        .crop-close-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: 1px solid #333;
+            background: transparent;
+            color: #888;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.2s;
+        }
+
+        .crop-close-btn:hover {
+            border-color: #ef4444;
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        /* 裁剪器主体 */
+        .crop-body {
+            flex: 1;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 图片容器 */
+        .crop-image-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: #000;
+            overflow: hidden;
+        }
+
+        .crop-image-wrapper {
+            position: relative;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        #crop-target-image {
+            display: block;
+            max-width: 100%;
+            max-height: calc(100vh - 200px);
+        }
+
+        /* 裁剪器底部工具栏 */
+        .crop-toolbar {
+            background: #111;
+            border-top: 1px solid #222;
+            padding: 20px;
+        }
+
+        .crop-toolbar-content {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .crop-toolbar-section {
+            margin-bottom: 16px;
+        }
+
+        .crop-toolbar-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .crop-toolbar-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+
+        /* 比例按钮组 */
+        .crop-ratio-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .crop-ratio-btn {
+            width: 64px;
+            height: 64px;
+            border-radius: 12px;
+            border: 2px solid #333;
+            background: #1a1a1a;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.2s;
+            color: #888;
+        }
+
+        .crop-ratio-btn:hover {
+            border-color: #555;
+            color: #ccc;
+            background: #222;
+        }
+
+        .crop-ratio-btn.active {
+            border-color: var(--primary-color);
+            background: rgba(67, 97, 238, 0.15);
+            color: var(--accent-color);
+        }
+
+        .crop-ratio-icon {
+            width: 24px;
+            height: 18px;
+            border: 2px solid currentColor;
+            border-radius: 2px;
+        }
+
+        .crop-ratio-icon.square {
+            width: 18px;
+            height: 18px;
+        }
+
+        .crop-ratio-icon.portrait {
+            width: 14px;
+            height: 18px;
+        }
+
+        .crop-ratio-icon.landscape {
+            width: 24px;
+            height: 14px;
+        }
+
+        .crop-ratio-icon.wide {
+            width: 24px;
+            height: 10px;
+        }
+
+        .crop-ratio-text {
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        /* 缩放控制 */
+        .crop-zoom-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .crop-zoom-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: #1a1a1a;
+            color: #888;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .crop-zoom-btn:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            background: rgba(67, 97, 238, 0.1);
+        }
+
+        .crop-zoom-slider {
+            flex: 1;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: #333;
+            border-radius: 3px;
+            outline: none;
+        }
+
+        .crop-zoom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(67, 97, 238, 0.4);
+        }
+
+        .crop-zoom-value {
+            min-width: 50px;
+            text-align: center;
+            font-size: 13px;
+            color: #888;
+            font-weight: 500;
+        }
+
+        /* 操作按钮 */
+        .crop-actions-row {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .crop-action-btn {
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 1px solid #333;
+            background: #1a1a1a;
+            color: #888;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+        }
+
+        .crop-action-btn:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            background: rgba(72, 149, 239, 0.1);
+        }
+
+        .crop-action-btn i {
+            font-size: 16px;
+        }
+
+        /* 确认按钮 */
+        .crop-footer {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .crop-btn {
+            padding: 12px 36px;
+            border-radius: 10px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .crop-btn-cancel {
+            background: #222;
+            color: #ccc;
+        }
+
+        .crop-btn-cancel:hover {
+            background: #333;
+            color: #fff;
+        }
+
+        .crop-btn-confirm {
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(67, 97, 238, 0.35);
+        }
+
+        .crop-btn-confirm:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(67, 97, 238, 0.45);
+        }
+
+        /* Cropper.js 样式覆盖 */
+        .cropper-view-box {
+            outline: 2px solid var(--accent-color);
+            outline-offset: -2px;
+        }
+
+        .cropper-face {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .cropper-point {
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            width: 10px;
+            height: 10px;
+            opacity: 1;
+        }
+
+        .cropper-line {
+            background-color: var(--accent-color);
+        }
+
+        .cropper-bg {
+            background-color: #111;
+        }
+
+        .cropper-dashed {
+            border-color: rgba(72, 149, 239, 0.3);
+        }
+
+        /* 裁剪预览区域 */
+        .crop-preview-section {
+            margin-top: 16px;
+            padding: 20px;
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            border: 1px solid #86efac;
+            border-radius: 16px;
+            display: none;
+            animation: slideIn 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-15px) scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .crop-preview-section.visible {
+            display: block;
+        }
+
+        .crop-preview-content {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .crop-preview-img-wrapper {
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .crop-preview-img {
+            width: 90px;
+            height: 90px;
+            object-fit: cover;
+            border-radius: 12px;
+            border: 3px solid #fff;
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25);
+        }
+
+        .crop-preview-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: linear-gradient(135deg, #10b981, #34d399);
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            border: 2px solid #fff;
+            box-shadow: 0 4px 10px rgba(16, 185, 129, 0.4);
+        }
+
+        .crop-preview-info {
+            flex: 1;
+        }
+
+        .crop-preview-title {
+            font-weight: 600;
+            color: #166534;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+        }
+
+        .crop-preview-dimensions {
+            font-size: 13px;
+            color: #15803d;
+            background: rgba(16, 185, 129, 0.1);
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-block;
+        }
+
+        .crop-preview-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .crop-preview-btn {
+            padding: 6px 14px;
+            border-radius: 8px;
+            border: 1px solid #d1d5db;
+            background: #fff;
+            cursor: pointer;
+            font-size: 13px;
+            color: #4b5563;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+        }
+
+        .crop-preview-btn:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(67, 97, 238, 0.15);
+        }
+
+        .crop-preview-btn.danger {
+            color: #ef4444;
+            border-color: #fca5a5;
+        }
+
+        .crop-preview-btn.danger:hover {
+            background: #ef4444;
+            color: #fff;
+            border-color: #ef4444;
+        }
+
+        /* 裁剪提示卡片 */
+        .crop-hint-card {
+            margin-top: 16px;
+            padding: 18px 20px;
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            border: 1px solid #93c5fd;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            animation: slideIn 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .crop-hint-content {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .crop-hint-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+        }
+
+        .crop-hint-text {
+            font-size: 14px;
+            color: #475569;
+        }
+
+        .crop-hint-text strong {
+            color: #1e40af;
+            display: block;
+            margin-bottom: 2px;
+            font-size: 15px;
+        }
+
+        .crop-hint-btn {
+            padding: 10px 22px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+        }
+
+        .crop-hint-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(67, 97, 238, 0.4);
+        }
+
+        /* 搜索结果动画 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(25px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #results-section {
+            animation: fadeInUp 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        .image-grid .image-card {
+            animation: fadeInUp 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+            animation-fill-mode: both;
+        }
+
+        .image-grid .image-card:nth-child(1) { animation-delay: 0.05s; }
+        .image-grid .image-card:nth-child(2) { animation-delay: 0.1s; }
+        .image-grid .image-card:nth-child(3) { animation-delay: 0.15s; }
+        .image-grid .image-card:nth-child(4) { animation-delay: 0.2s; }
+        .image-grid .image-card:nth-child(5) { animation-delay: 0.25s; }
+        .image-grid .image-card:nth-child(6) { animation-delay: 0.3s; }
+
+        /* 冲突对话框样式 */
+        #conflict-modal .modal-content {
+            border-radius: 16px;
+            border: none;
+        }
+
+        #conflict-modal .modal-header {
+            border-bottom: 1px solid #eee;
+            padding: 20px 24px;
+        }
+
+        #conflict-modal .modal-header .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        #conflict-modal .modal-body {
+            padding: 20px 24px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        #conflict-modal .modal-footer {
+            padding: 16px 24px 24px;
+            border-top: none;
+        }
+
+        #conflict-modal .card {
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+        }
+
+        #conflict-modal .card-header {
+            border-bottom: 1px solid #f0f0f0;
+            padding: 12px 16px;
+            border-radius: 12px 12px 0 0 !important;
+        }
+
+        #conflict-modal .card-body {
+            padding: 16px;
+        }
+
+        #conflict-modal .img-thumbnail {
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .crop-hint-card {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .crop-preview-content {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .crop-preview-actions {
+                justify-content: center;
+            }
+
+            .crop-ratio-btn {
+                width: 56px;
+                height: 56px;
+            }
+
+            .crop-action-btn {
+                padding: 8px 14px;
+                font-size: 12px;
+            }
+
+            .crop-btn {
+                padding: 10px 24px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 加载层 -->
+    <div id="loader" class="loader-overlay">
+        <div class="text-center">
+            <div class="spinner-border mb-3" role="status"></div>
+            <div class="loader-text">正在处理中...</div>
+        </div>
+    </div>
+
+    <nav class="navbar sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="bi bi-cpu-fill me-2"></i>AI 图像检索
+            </a>
+            <div class="d-flex align-items-center">
+                <span class="badge bg-light text-dark border me-3" id="db-status-badge">
+                    <i class="bi bi-hdd-fill me-1"></i>数据库: 0 张图片
+                </span>
+                <button id="refresh-images" class="btn btn-sm btn-outline-primary rounded-pill" style="border-color: var(--primary-color); color: var(--primary-color);">
+                    <i class="bi bi-arrow-clockwise me-1"></i>刷新
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- 搜索与管理切换 -->
+        <ul class="nav nav-pills mb-4 justify-content-center" id="mainTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="search-tab" data-bs-toggle="pill" data-bs-target="#search-content" type="button">
+                    <i class="bi bi-search me-2"></i>智能搜索
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="manage-tab" data-bs-toggle="pill" data-bs-target="#manage-content" type="button">
+                    <i class="bi bi-cloud-upload me-2"></i>入库管理
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- 搜索面板 -->
+            <div class="tab-pane fade show active" id="search-content">
+                <div class="row">
+                    <!-- 文字搜索 -->
+                    <div class="col-lg-6">
+                        <div class="section-card h-100">
+                            <h4 class="section-title"><i class="bi bi-chat-left-text"></i>文搜图</h4>
+                            <p class="text-muted small">输入描述词，SigLIP 模型将为您匹配语义最接近的图片。</p>
+                            <form id="text-search-form">
+                                <div class="input-group mb-3">
+                                    <input type="text" class="form-control form-control-lg rounded-3" id="search-text" placeholder="描述你想找的图片内容..." style="border: 1px solid #e2e8f0;">
+                                    <button class="btn btn-primary px-4 rounded-3" type="submit" style="box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);">
+                                        <i class="bi bi-search"></i>
+                                    </button>
+                                </div>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <span class="badge quick-search-badge cursor-pointer" onclick="quickSearch('一只可爱的猫')">一只可爱的猫</span>
+                                    <span class="badge quick-search-badge cursor-pointer" onclick="quickSearch('壮丽的自然风光')">壮丽的自然风光</span>
+                                    <span class="badge quick-search-badge cursor-pointer" onclick="quickSearch('科技感十足的场景')">科技感十足的场景</span>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 图像搜索 -->
+                    <div class="col-lg-6">
+                        <div class="section-card h-100">
+                            <h4 class="section-title"><i class="bi bi-image"></i>图搜图</h4>
+                            <p class="text-muted small">上传或拖拽一张图片，查找视觉风格相似的内容。</p>
+                            <div class="drop-zone" id="search-drop-zone" onclick="document.getElementById('search-image').click()">
+                                <i class="bi bi-cloud-arrow-up"></i>
+                                <div class="drop-zone-text">点击或拖拽图片到此处搜索</div>
+                                <div class="drop-zone-hint">支持 JPG, PNG, TIF 等格式</div>
+                                <input type="file" id="search-image" accept="image/*,.tif,.tiff" hidden>
+                                <div id="search-preview" class="preview-container"></div>
+                            </div>
+                            <!-- 裁剪提示卡片 -->
+                            <div id="crop-hint-card" class="crop-hint-card" style="display: none;">
+                                <div class="crop-hint-content">
+                                    <div class="crop-hint-icon">
+                                        <i class="bi bi-crop"></i>
+                                    </div>
+                                    <div class="crop-hint-text">
+                                        <strong>图片已就绪</strong>
+                                        <span>是否需要裁剪特定区域进行搜索？</span>
+                                    </div>
+                                </div>
+                                <button type="button" class="crop-hint-btn" onclick="openCropper()">
+                                    <i class="bi bi-crop"></i>裁剪搜索
+                                </button>
+                            </div>
+
+                            <!-- 裁剪预览区域 -->
+                            <div id="crop-preview-section" class="crop-preview-section">
+                                <div class="crop-preview-content">
+                                    <div class="crop-preview-img-wrapper">
+                                        <img id="crop-preview-img" class="crop-preview-img" src="" alt="裁剪预览">
+                                        <div class="crop-preview-badge"><i class="bi bi-check"></i></div>
+                                    </div>
+                                    <div class="crop-preview-info">
+                                        <div class="crop-preview-title">
+                                            <i class="bi bi-check-circle-fill text-success"></i>
+                                            已裁剪区域
+                                        </div>
+                                        <div class="crop-preview-dimensions" id="crop-info">尺寸: 0 x 0</div>
+                                        <div class="crop-preview-actions">
+                                            <button type="button" class="crop-preview-btn" onclick="openCropper()">
+                                                <i class="bi bi-crop"></i> 重新裁剪
+                                            </button>
+                                            <button type="button" class="crop-preview-btn danger" onclick="clearCrop()">
+                                                <i class="bi bi-trash"></i> 清除
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-3 text-end">
+                                <button type="button" class="btn btn-primary w-100 py-2 d-none" id="btn-image-search" style="background: linear-gradient(135deg, var(--primary-color), var(--accent-color)); border: none; box-shadow: 0 4px 15px rgba(67, 97, 238, 0.35);">
+                                    立即搜索相似图片
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 搜索结果展示 -->
+                <div class="section-card mt-4 d-none" id="results-section">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h4 class="section-title mb-0"><i class="bi bi-grid-3x3-gap"></i>搜索结果</h4>
+                        <button class="btn btn-sm btn-link text-muted" onclick="clearResults()">清空结果</button>
+                    </div>
+                    <div id="results" class="image-grid"></div>
+                </div>
+            </div>
+
+            <!-- 管理面板 -->
+            <div class="tab-pane fade" id="manage-content">
+                <div class="section-card">
+                    <h4 class="section-title"><i class="bi bi-plus-circle"></i>上传图片入库</h4>
+                    <p class="text-muted small">上传新图片后，系统会自动提取特征并存入 FAISS 向量数据库。</p>
+                    <div class="drop-zone" id="upload-drop-zone" onclick="document.getElementById('image-upload').click()">
+                        <i class="bi bi-upload"></i>
+                        <div class="drop-zone-text">选择或拖拽图片入库</div>
+                        <div class="drop-zone-hint">支持多选，可上传 JPG, PNG, TIF 等格式</div>
+                        <input type="file" id="image-upload" accept="image/*,.tif,.tiff" multiple hidden>
+                        <div id="upload-preview" class="preview-container"></div>
+                    </div>
+                    <div class="mt-4">
+                        <button id="btn-submit-upload" class="btn btn-primary w-100 py-3 fw-bold d-none" style="background: linear-gradient(135deg, var(--primary-color), var(--accent-color)); border: none; box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);">
+                            开始上传并建立索引
+                        </button>
+                    </div>
+                    <div id="upload-message" class="mt-3"></div>
+                </div>
+
+                <div class="section-card">
+                    <h4 class="section-title"><i class="bi bi-collection"></i>数据库浏览</h4>
+                    <div id="all-images" class="image-grid"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文件名冲突对话框 -->
+    <div class="modal fade" id="conflict-modal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-xl" style="border-radius: 20px;">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">检测到文件名冲突</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="conflict-modal-body">
+                    <!-- 冲突内容动态插入 -->
+                </div>
+                <div class="modal-footer border-0 pt-0 justify-content-center gap-3">
+                    <button type="button" class="btn btn-warning rounded-pill px-4" id="btn-overwrite">
+                        <i class="bi bi-arrow-repeat me-1"></i>覆盖已有文件
+                    </button>
+                    <button type="button" class="btn btn-success rounded-pill px-4" id="btn-keep-both">
+                        <i class="bi bi-plus-circle me-1"></i>保留全部
+                    </button>
+                    <button type="button" class="btn btn-light rounded-pill px-4" id="btn-skip">
+                        <i class="bi bi-skip-forward me-1"></i>取消上传
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片详情模态框 -->
+    <div class="modal fade" id="image-modal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-xl" style="border-radius: 20px;">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="modal-filename">图片详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="text-center mb-4">
+                        <img id="modal-image" src="" alt="预览" style="border-radius: 16px; max-height: 400px; width: 100%; object-fit: contain; background: #f1f5f9;">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small text-uppercase text-muted">文字索引标签</label>
+                        <input type="text" class="form-control rounded-3 px-3 py-2" id="modal-text-indexes" placeholder="添加标签，用逗号分隔..." style="border: 1px solid #e2e8f0;">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-danger rounded-pill px-4 me-auto" id="delete-image-btn">
+                        <i class="bi bi-trash me-1"></i>删除
+                    </button>
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary rounded-pill px-4" id="save-text-indexes">
+                        <i class="bi bi-check-lg me-1"></i>保存更新
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自定义全屏裁剪器 -->
+    <div class="crop-overlay" id="crop-overlay">
+        <div class="crop-header">
+            <div class="crop-header-title">
+                <i class="bi bi-crop"></i>
+                <span>裁剪图片</span>
+            </div>
+            <button class="crop-close-btn" onclick="closeCropper()">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <div class="crop-body">
+            <div class="crop-image-container">
+                <div class="crop-image-wrapper">
+                    <img id="crop-target-image" src="" alt="待裁剪图片">
+                </div>
+            </div>
+        </div>
+
+        <div class="crop-toolbar">
+            <div class="crop-toolbar-content">
+                <!-- 比例选择 -->
+                <div class="crop-toolbar-section">
+                    <div class="crop-toolbar-label">裁剪比例</div>
+                    <div class="crop-ratio-group">
+                        <button class="crop-ratio-btn active" data-ratio="NaN">
+                            <div class="crop-ratio-icon"></div>
+                            <span class="crop-ratio-text">自由</span>
+                        </button>
+                        <button class="crop-ratio-btn" data-ratio="1">
+                            <div class="crop-ratio-icon square"></div>
+                            <span class="crop-ratio-text">1:1</span>
+                        </button>
+                        <button class="crop-ratio-btn" data-ratio="1.333">
+                            <div class="crop-ratio-icon landscape"></div>
+                            <span class="crop-ratio-text">4:3</span>
+                        </button>
+                        <button class="crop-ratio-btn" data-ratio="0.75">
+                            <div class="crop-ratio-icon portrait"></div>
+                            <span class="crop-ratio-text">3:4</span>
+                        </button>
+                        <button class="crop-ratio-btn" data-ratio="1.778">
+                            <div class="crop-ratio-icon wide"></div>
+                            <span class="crop-ratio-text">16:9</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 缩放控制 -->
+                <div class="crop-toolbar-section">
+                    <div class="crop-toolbar-label d-flex justify-content-between align-items-center">
+                        <span>缩放</span>
+                        <span class="crop-zoom-value" id="zoom-value">100%</span>
+                    </div>
+                    <div class="crop-zoom-row">
+                        <button class="crop-zoom-btn" onclick="zoomCropper(-0.1)">
+                            <i class="bi bi-dash-lg"></i>
+                        </button>
+                        <input type="range" class="crop-zoom-slider" id="zoom-slider" min="0.1" max="3" step="0.05" value="1">
+                        <button class="crop-zoom-btn" onclick="zoomCropper(0.1)">
+                            <i class="bi bi-plus-lg"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="crop-toolbar-section">
+                    <div class="crop-toolbar-label">调整</div>
+                    <div class="crop-actions-row">
+                        <button class="crop-action-btn" onclick="rotateCropper(-90)">
+                            <i class="bi bi-arrow-counterclockwise"></i> 左转
+                        </button>
+                        <button class="crop-action-btn" onclick="rotateCropper(90)">
+                            <i class="bi bi-arrow-clockwise"></i> 右转
+                        </button>
+                        <button class="crop-action-btn" onclick="flipCropper('horizontal')">
+                            <i class="bi bi-symmetry-horizontal"></i> 水平翻转
+                        </button>
+                        <button class="crop-action-btn" onclick="flipCropper('vertical')">
+                            <i class="bi bi-symmetry-vertical"></i> 垂直翻转
+                        </button>
+                        <button class="crop-action-btn" onclick="resetCropper()">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 确认按钮 -->
+                <div class="crop-footer">
+                    <button class="crop-btn crop-btn-cancel" onclick="closeCropper()">取消</button>
+                    <button class="crop-btn crop-btn-confirm" onclick="applyCrop()">确认裁剪</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.5.13/dist/cropper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
+    <script>
+        const loader = document.getElementById('loader');
+        let currentImageId = null;
+        let cropper = null;
+        let currentImageFile = null;
+        let croppedImageBlob = null;
+        let originalImageDataUrl = null;
+
+        function showLoader(show) {
+            loader.style.display = show ? 'flex' : 'none';
+        }
+
+        // 快捷搜索
+        function quickSearch(text) {
+            document.getElementById('search-text').value = text;
+            searchByText(text);
+        }
+
+        function clearResults() {
+            document.getElementById('results-section').classList.add('d-none');
+            document.getElementById('results').innerHTML = '';
+        }
+
+        // 复制图片到剪贴板
+        async function copyImage(url) {
+            try {
+                const response = await fetch(url);
+                const blob = await response.blob();
+                const img = new Image();
+                img.src = URL.createObjectURL(blob);
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                });
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                canvas.toBlob(async (pngBlob) => {
+                    try {
+                        const item = new ClipboardItem({ 'image/png': pngBlob });
+                        await navigator.clipboard.write([item]);
+                        alert('图片已成功复制到剪贴板（已自动转为 PNG 格式）');
+                        URL.revokeObjectURL(img.src);
+                    } catch (e) {
+                        console.error('写入剪贴板失败:', e);
+                        alert('浏览器不支持此复制操作，请尝试右键点击图片选择"复制图片"');
+                    }
+                }, 'image/png');
+            } catch (err) {
+                console.error('无法处理图片进行复制: ', err);
+                alert('复制过程中出错，请重试');
+            }
+        }
+
+        // 下载图片
+        async function downloadImage(url, filename) {
+            try {
+                const rawUrl = url + (url.includes('?') ? '&' : '?') + 'raw=true';
+                const response = await fetch(rawUrl);
+                const blob = await response.blob();
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(link.href);
+            } catch (err) {
+                console.error('下载失败: ', err);
+                alert('下载失败，请重试');
+            }
+        }
+
+        // 拖拽逻辑
+        function setupDragAndDrop(zoneId, inputId, previewId, btnId, isBatch = false) {
+            const zone = document.getElementById(zoneId);
+            const input = document.getElementById(inputId);
+            const preview = document.getElementById(previewId);
+            const btn = btnId ? document.getElementById(btnId) : null;
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                zone.addEventListener(eventName, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            zone.addEventListener('dragover', () => zone.classList.add('dragover'));
+            zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+            zone.addEventListener('drop', e => {
+                zone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    if (!isBatch && files.length > 1) {
+                        alert('此处仅支持单张图片操作');
+                        return;
+                    }
+                    input.files = files;
+                    handleFilesPreview(files, preview, btn);
+                    if (zoneId === 'search-drop-zone' && files.length === 1) {
+                        handleSearchImageSelect(files[0]);
+                    }
+                }
+            });
+
+            input.addEventListener('change', e => {
+                const files = e.target.files;
+                if (files.length > 0) {
+                    handleFilesPreview(files, preview, btn);
+                    if (zoneId === 'search-drop-zone' && files.length === 1) {
+                        handleSearchImageSelect(files[0]);
+                    }
+                }
+            });
+        }
+
+        function handleFilesPreview(files, preview, btn) {
+            preview.innerHTML = '';
+            const row = document.createElement('div');
+            row.className = 'row g-2 mt-2 justify-content-center';
+            preview.appendChild(row);
+
+            Array.from(files).forEach(file => {
+                const col = document.createElement('div');
+                col.className = 'col-auto';
+                row.appendChild(col);
+
+                const isTif = file.name.toLowerCase().endsWith('.tif') || file.name.toLowerCase().endsWith('.tiff');
+
+                if (isTif) {
+                    col.innerHTML = `
+                        <div class="p-2 bg-light rounded text-center border small" style="width: 100px;">
+                            <i class="bi bi-file-earmark-image fs-4 text-primary d-block"></i>
+                            <div class="text-truncate mt-1">${file.name}</div>
+                        </div>`;
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = e => {
+                        col.innerHTML = `<img src="${e.target.result}" class="img-thumbnail" style="width: 100px; height: 100px; object-fit: cover;">`;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            if (btn) btn.classList.remove('d-none');
+        }
+
+        // 处理搜索图片选择
+        function handleSearchImageSelect(file) {
+            currentImageFile = file;
+            croppedImageBlob = null;
+            clearCrop();
+
+            const isTif = file.name.toLowerCase().endsWith('.tif') || file.name.toLowerCase().endsWith('.tiff');
+            if (isTif) return;
+
+            const reader = new FileReader();
+            reader.onload = e => {
+                originalImageDataUrl = e.target.result;
+                showCropHint();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showCropHint() {
+            document.getElementById('crop-hint-card').style.display = 'flex';
+        }
+
+        function hideCropHint() {
+            document.getElementById('crop-hint-card').style.display = 'none';
+        }
+
+        // ==================== 裁剪器功能 ====================
+
+        function openCropper() {
+            if (!originalImageDataUrl) return;
+
+            const overlay = document.getElementById('crop-overlay');
+            const targetImage = document.getElementById('crop-target-image');
+
+            targetImage.src = originalImageDataUrl;
+            overlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+
+            // 重置缩放
+            document.getElementById('zoom-slider').value = 1;
+            document.getElementById('zoom-value').textContent = '100%';
+
+            // 销毁旧的 cropper
+            if (cropper) {
+                cropper.destroy();
+                cropper = null;
+            }
+
+            // 等待图片加载完成后初始化
+            targetImage.onload = () => {
+                cropper = new Cropper(targetImage, {
+                    viewMode: 1,
+                    dragMode: 'move',
+                    autoCropArea: 0.9,
+                    restore: false,
+                    guides: true,
+                    center: true,
+                    highlight: false,
+                    cropBoxMovable: true,
+                    cropBoxResizable: true,
+                    toggleDragModeOnDblclick: false,
+                    ready() {
+                        document.getElementById('zoom-slider').value = 1;
+                        document.getElementById('zoom-value').textContent = '100%';
+                    },
+                    zoom(event) {
+                        document.getElementById('zoom-slider').value = event.detail.ratio;
+                        document.getElementById('zoom-value').textContent = Math.round(event.detail.ratio * 100) + '%';
+                    }
+                });
+            };
+        }
+
+        function closeCropper() {
+            const overlay = document.getElementById('crop-overlay');
+            overlay.classList.remove('active');
+            document.body.style.overflow = '';
+
+            if (cropper) {
+                cropper.destroy();
+                cropper = null;
+            }
+        }
+
+        function rotateCropper(degree) {
+            if (cropper) {
+                cropper.rotate(degree);
+            }
+        }
+
+        function zoomCropper(ratio) {
+            if (cropper) {
+                cropper.zoom(ratio);
+            }
+        }
+
+        function onZoomSliderChange(value) {
+            if (cropper) {
+                const currentZoom = cropper.getData().scaleX;
+                const targetZoom = parseFloat(value);
+                const relativeZoom = targetZoom / currentZoom;
+                cropper.zoom(relativeZoom - 1);
+                document.getElementById('zoom-value').textContent = Math.round(targetZoom * 100) + '%';
+            }
+        }
+
+        document.getElementById('zoom-slider').addEventListener('input', function() {
+            onZoomSliderChange(this.value);
+        });
+
+        let scaleX = 1;
+        let scaleY = 1;
+
+        function flipCropper(direction) {
+            if (!cropper) return;
+            if (direction === 'horizontal') {
+                scaleX = -scaleX;
+                cropper.scaleX(scaleX);
+            } else {
+                scaleY = -scaleY;
+                cropper.scaleY(scaleY);
+            }
+        }
+
+        function resetCropper() {
+            if (cropper) {
+                cropper.reset();
+                scaleX = 1;
+                scaleY = 1;
+                document.getElementById('zoom-slider').value = 1;
+                document.getElementById('zoom-value').textContent = '100%';
+            }
+        }
+
+        function applyCrop() {
+            if (!cropper) return;
+
+            const canvas = cropper.getCroppedCanvas({
+                maxWidth: 1024,
+                maxHeight: 1024,
+                fillColor: '#fff',
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high'
+            });
+
+            canvas.toBlob((blob) => {
+                croppedImageBlob = blob;
+
+                const previewUrl = URL.createObjectURL(blob);
+                document.getElementById('crop-preview-img').src = previewUrl;
+                document.getElementById('crop-info').textContent = `尺寸: ${canvas.width} x ${canvas.height}`;
+                document.getElementById('crop-preview-section').classList.add('visible');
+
+                hideCropHint();
+                closeCropper();
+            }, 'image/jpeg', 0.9);
+        }
+
+        function clearCrop() {
+            croppedImageBlob = null;
+            document.getElementById('crop-preview-section').classList.remove('visible');
+            document.getElementById('crop-preview-img').src = '';
+            scaleX = 1;
+            scaleY = 1;
+
+            if (originalImageDataUrl && currentImageFile) {
+                showCropHint();
+            }
+        }
+
+        // 设置裁剪比例
+        document.querySelectorAll('.crop-ratio-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.crop-ratio-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+
+                if (cropper) {
+                    const ratio = parseFloat(this.dataset.ratio);
+                    cropper.setAspectRatio(ratio);
+                }
+            });
+        });
+
+        setupDragAndDrop('search-drop-zone', 'search-image', 'search-preview', 'btn-image-search', false);
+        setupDragAndDrop('upload-drop-zone', 'image-upload', 'upload-preview', 'btn-submit-upload', true);
+
+        // 文字搜索
+        document.getElementById('text-search-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const text = document.getElementById('search-text').value;
+            if (text.trim()) searchByText(text);
+        });
+
+        // 图像搜索按钮
+        document.getElementById('btn-image-search').addEventListener('click', () => {
+            const file = document.getElementById('search-image').files[0];
+            if (file) searchByImage(file);
+        });
+
+        // 上传按钮
+        document.getElementById('btn-submit-upload').addEventListener('click', () => {
+            const files = document.getElementById('image-upload').files;
+            if (files.length > 0) uploadImages(files);
+        });
+
+        function searchByText(text) {
+            showLoader(true);
+            fetch('/api/search/text', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: text })
+            })
+            .then(res => res.json())
+            .then(data => {
+                displayResults(data.results);
+                document.getElementById('results-section').scrollIntoView({ behavior: 'smooth' });
+            })
+            .finally(() => showLoader(false));
+        }
+
+        function searchByImage(file) {
+            showLoader(true);
+            const formData = new FormData();
+
+            if (croppedImageBlob) {
+                formData.append('image', croppedImageBlob, 'cropped.jpg');
+            } else {
+                formData.append('image', file);
+            }
+
+            fetch('/api/search/image', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => displayResults(data.results))
+            .finally(() => showLoader(false));
+        }
+
+        function uploadImages(files) {
+            const filesArray = Array.from(files);
+            const previewDataUrls = {};
+            let pending = filesArray.length;
+
+            if (pending === 0) return;
+
+            // 在上传前用 FileReader 把每个文件读成 base64 data URL
+            // data URL 是纯字符串，不会因为 fetch 而失效
+            filesArray.forEach((file, idx) => {
+                const ext = file.name.toLowerCase();
+                const reader = new FileReader();
+                if (ext.endsWith('.tif') || ext.endsWith('.tiff')) {
+                    // TIF 文件用 UTIF.js 解码后转为 PNG data URL
+                    reader.onload = function(e) {
+                        try {
+                            const buf = new Uint8Array(e.target.result);
+                            const ifds = UTIF.decode(buf);
+                            UTIF.decodeImage(buf, ifds[0]);
+                            const rgba = UTIF.toRGBA8(ifds[0]);
+                            const w = ifds[0].width, h = ifds[0].height;
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            const imgData = ctx.createImageData(w, h);
+                            imgData.data.set(rgba);
+                            ctx.putImageData(imgData, 0, 0);
+                            previewDataUrls[idx] = canvas.toDataURL('image/png');
+                        } catch(err) {
+                            console.warn('TIF decode failed:', err);
+                            previewDataUrls[idx] = null;
+                        }
+                        pending--;
+                        if (pending === 0) doUploadImagesCheck(filesArray, previewDataUrls);
+                    };
+                    reader.onerror = function() {
+                        previewDataUrls[idx] = null;
+                        pending--;
+                        if (pending === 0) doUploadImagesCheck(filesArray, previewDataUrls);
+                    };
+                    reader.readAsArrayBuffer(file);
+                } else {
+                    reader.onload = function(e) {
+                        previewDataUrls[idx] = e.target.result;
+                        pending--;
+                        if (pending === 0) doUploadImagesCheck(filesArray, previewDataUrls);
+                    };
+                    reader.onerror = function() {
+                        previewDataUrls[idx] = null;
+                        pending--;
+                        if (pending === 0) doUploadImagesCheck(filesArray, previewDataUrls);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        function doUploadImagesCheck(filesArray, previewDataUrls) {
+            showLoader(true);
+            const formData = new FormData();
+            // 不发送 mode，让后端检测冲突
+            filesArray.forEach(file => {
+                formData.append('image', file);
+            });
+
+            fetch('/api/add/image', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                if (data.has_conflicts && data.conflicts) {
+                    // 存在冲突，显示冲突对话框
+                    showConflictDialog(data.conflicts, filesArray, previewDataUrls);
+                    return;
+                }
+
+                const msg = document.getElementById('upload-message');
+                if (data.success) {
+                    let alertHtml = `<div class="alert alert-success border-0 rounded-3">
+                        <div class="fw-bold mb-1"><i class="bi bi-check-circle me-2"></i>批量上传完成！</div>
+                        <div class="small">${data.message}</div>`;
+
+                    const overwritten = data.results.filter(r => r.status === 'overwritten');
+                    const successes = data.results.filter(r => r.status === 'success');
+                    const skipped = data.results.filter(r => r.status === 'skipped');
+                    if (overwritten.length > 0) {
+                        alertHtml += `<hr><div class="small text-warning fw-bold">已覆盖原有文件:</div><ul class="small mb-0">`;
+                        overwritten.forEach(item => {
+                            alertHtml += `<li>${item.filename}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+                    if (successes.length > 0) {
+                        alertHtml += `<hr><div class="small text-success fw-bold">已成功上传:</div><ul class="small mb-0">`;
+                        successes.forEach(suc => {
+                            alertHtml += `<li>${suc.filename}${suc.saved_as ? ' → ' + suc.saved_as : ''}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+                    if (skipped.length > 0) {
+                        alertHtml += `<hr><div class="small text-muted fw-bold">已跳过:</div><ul class="small mb-0">`;
+                        skipped.forEach(item => {
+                            alertHtml += `<li>${item.filename}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+
+                    if (data.errors && data.errors.length > 0) {
+                        alertHtml += `<hr><div class="small text-danger fw-bold">以下文件上传失败:</div><ul class="small mb-0">`;
+                        data.errors.forEach(err => {
+                            alertHtml += `<li>${err.filename}: ${err.error}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+                    alertHtml += `</div>`;
+
+                    msg.innerHTML = alertHtml;
+                    getAllImages();
+                    document.getElementById('upload-preview').innerHTML = '';
+                    document.getElementById('btn-submit-upload').classList.add('d-none');
+                } else {
+                    msg.innerHTML = `<div class="alert alert-danger border-0 rounded-pill"><i class="bi bi-exclamation-circle me-2"></i>${data.error}</div>`;
+                }
+            })
+            .finally(() => showLoader(false));
+        }
+
+        // 显示冲突对话框
+        function showConflictDialog(conflicts, filesArray, previewDataUrls) {
+            // 先隐藏 loading
+            document.getElementById('loader').style.display = 'none';
+
+            const modalBody = document.getElementById('conflict-modal-body');
+            modalBody.innerHTML = '';
+
+            const svgPlaceholder = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 200 150"><rect fill="#f1f5f9" width="200" height="150"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="12">无法预览</text></svg>');
+            const tifPlaceholder = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 200 150"><rect fill="#f1f5f9" width="200" height="150"/><text x="50%" y="40%" dominant-baseline="middle" text-anchor="middle" fill="#4361ee" font-family="sans-serif" font-size="24">TIF</text><text x="50%" y="60%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="12">无法预览</text></svg>');
+
+            conflicts.forEach((conflict) => {
+                const existingFilename = conflict.existing_path.split('/').pop();
+                const existingUrl = `/api/images/${encodeURIComponent(existingFilename)}`;
+                const file = filesArray[conflict.index];
+                const filename = file ? file.name : conflict.filename;
+                const isTif = filename.toLowerCase().endsWith('.tif') || filename.toLowerCase().endsWith('.tiff');
+
+                // 待上传文件的预览 data URL
+                const uploadPreview = previewDataUrls[conflict.index];
+
+                const card = document.createElement('div');
+                card.className = 'card mb-3';
+
+                const header = document.createElement('div');
+                header.className = 'card-header bg-light d-flex justify-content-between align-items-center';
+                header.innerHTML = `<span class="fw-bold">${conflict.filename}</span>`;
+                card.appendChild(header);
+
+                const body = document.createElement('div');
+                body.className = 'card-body';
+
+                const row = document.createElement('div');
+                row.className = 'row';
+
+                // 已有文件列
+                const colExisting = document.createElement('div');
+                colExisting.className = 'col-6 text-center';
+                const labelExisting = document.createElement('div');
+                labelExisting.className = 'text-muted small mb-2 fw-bold';
+                labelExisting.textContent = '已有文件';
+                const imgExisting = document.createElement('img');
+                imgExisting.className = 'img-thumbnail';
+                imgExisting.style.cssText = 'max-height: 200px; width: 100%; object-fit: contain; background: #f8f9fa;';
+                imgExisting.onerror = function() { this.onerror = null; this.src = svgPlaceholder; };
+                imgExisting.src = existingUrl;
+                colExisting.appendChild(labelExisting);
+                colExisting.appendChild(imgExisting);
+
+                // 待上传文件列
+                const colUpload = document.createElement('div');
+                colUpload.className = 'col-6 text-center';
+                const labelUpload = document.createElement('div');
+                labelUpload.className = 'text-muted small mb-2 fw-bold';
+                labelUpload.textContent = '待上传文件';
+                const imgUpload = document.createElement('img');
+                imgUpload.className = 'img-thumbnail';
+                imgUpload.style.cssText = 'max-height: 200px; width: 100%; object-fit: contain; background: #f8f9fa;';
+
+                // 用 DOM 直接设置 src，避免 innerHTML 中嵌入超长 base64
+                if (uploadPreview) {
+                    imgUpload.src = uploadPreview;
+                } else if (isTif) {
+                    imgUpload.src = tifPlaceholder;
+                } else {
+                    imgUpload.src = svgPlaceholder;
+                }
+
+                const nameLabel = document.createElement('div');
+                nameLabel.className = 'small text-muted mt-2';
+                nameLabel.textContent = filename;
+                colUpload.appendChild(labelUpload);
+                colUpload.appendChild(imgUpload);
+                colUpload.appendChild(nameLabel);
+
+                row.appendChild(colExisting);
+                row.appendChild(colUpload);
+                body.appendChild(row);
+                card.appendChild(body);
+                modalBody.appendChild(card);
+            });
+
+            document.getElementById('btn-keep-both').onclick = () => {
+                resolveConflict('keep_both', filesArray);
+            };
+            document.getElementById('btn-overwrite').onclick = () => {
+                resolveConflict('overwrite', filesArray);
+            };
+            document.getElementById('btn-skip').onclick = () => {
+                resolveConflict('keep_existing', filesArray);
+            };
+
+            // 显示 Bootstrap Modal
+            const modalEl = new bootstrap.Modal(document.getElementById('conflict-modal'));
+            modalEl.show();
+        }
+
+        function resolveConflict(mode, filesArray) {
+            bootstrap.Modal.getInstance(document.getElementById('conflict-modal')).hide();
+            showLoader(true);
+            const formData = new FormData();
+            formData.append('mode', mode);
+            filesArray.forEach(file => {
+                formData.append('image', file);
+            });
+
+            fetch('/api/add/image', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                const msg = document.getElementById('upload-message');
+                if (data.success) {
+                    let alertHtml = `<div class="alert alert-success border-0 rounded-3">
+                        <div class="fw-bold mb-1"><i class="bi bi-check-circle me-2"></i>批量上传完成！</div>
+                        <div class="small">${data.message}</div>`;
+
+                    const overwritten = data.results.filter(r => r.status === 'overwritten');
+                    const successes = data.results.filter(r => r.status === 'success');
+                    const skipped = data.results.filter(r => r.status === 'skipped');
+                    if (overwritten.length > 0) {
+                        alertHtml += `<hr><div class="small text-warning fw-bold">已覆盖原有文件:</div><ul class="small mb-0">`;
+                        overwritten.forEach(item => {
+                            alertHtml += `<li>${item.filename}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+                    if (successes.length > 0) {
+                        alertHtml += `<hr><div class="small text-success fw-bold">已成功上传:</div><ul class="small mb-0">`;
+                        successes.forEach(suc => {
+                            alertHtml += `<li>${suc.filename}${suc.saved_as ? ' → ' + suc.saved_as : ''}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+                    if (skipped.length > 0) {
+                        alertHtml += `<hr><div class="small text-muted fw-bold">已跳过:</div><ul class="small mb-0">`;
+                        skipped.forEach(item => {
+                            alertHtml += `<li>${item.filename}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+
+                    if (data.errors && data.errors.length > 0) {
+                        alertHtml += `<hr><div class="small text-danger fw-bold">以下文件上传失败:</div><ul class="small mb-0">`;
+                        data.errors.forEach(err => {
+                            alertHtml += `<li>${err.filename}: ${err.error}</li>`;
+                        });
+                        alertHtml += `</ul>`;
+                    }
+                    alertHtml += `</div>`;
+
+                    msg.innerHTML = alertHtml;
+                    getAllImages();
+                    document.getElementById('upload-preview').innerHTML = '';
+                    document.getElementById('btn-submit-upload').classList.add('d-none');
+                } else {
+                    msg.innerHTML = `<div class="alert alert-danger border-0 rounded-pill"><i class="bi bi-exclamation-circle me-2"></i>${data.error}</div>`;
+                }
+            })
+            .finally(() => showLoader(false));
+        }
+
+        function closeConflictDialog() {
+            bootstrap.Modal.getInstance(document.getElementById('conflict-modal')).hide();
+        }
+
+        function closeConflictDialog() {
+            const modal = document.getElementById('conflict-modal');
+            if (modal) {
+                modal.remove();
+            }
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+        }
+
+        function displayResults(results) {
+            const container = document.getElementById('results');
+            document.getElementById('results-section').classList.remove('d-none');
+
+            if (!results || results.length === 0) {
+                container.innerHTML = '<div class="col-12 text-center py-5 text-muted"><i class="bi bi-emoji-frown d-block fs-1 mb-2"></i>没有找到相似图片</div>';
+                return;
+            }
+
+            container.innerHTML = results.map(r => {
+                const normalizedPath = String(r.metadata.image_path || '').replace(/\\/g, '/');
+                const filename = normalizedPath.split('/').pop();
+                const encodedFilename = encodeURIComponent(filename);
+                const score = (r.distance * 100).toFixed(1);
+                const imageUrl = `/api/images/${encodedFilename}`;
+                return `
+                    <div class="image-card">
+                        <span class="similarity-badge">${score}% 匹配</span>
+                        <img src="${imageUrl}" alt="结果" onclick="showImageDetails('${r.metadata.id}')">
+                        <div class="image-actions">
+                            <button class="action-btn" onclick="copyImage('${imageUrl}')" title="复制图片">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                            <button class="action-btn" onclick="downloadImage('${imageUrl}', '${filename}')" title="下载图片">
+                                <i class="bi bi-download"></i>
+                            </button>
+                            <button class="action-btn" onclick="showImageDetails('${r.metadata.id}')" title="查看详情">
+                                <i class="bi bi-info-circle"></i>
+                            </button>
+                        </div>
+                        <div class="image-info">
+                            <div class="image-filename">${filename}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function displayAllImages(images) {
+            const container = document.getElementById('all-images');
+            document.getElementById('db-status-badge').innerHTML = `<i class="bi bi-hdd-fill me-1"></i>数据库: ${images.length} 张图片`;
+
+            if (images.length === 0) {
+                container.innerHTML = '<div class="col-12 text-center py-5 text-muted">数据库为空</div>';
+                return;
+            }
+
+            container.innerHTML = images.map(img => {
+                const normalizedPath = String(img.image_path || '').replace(/\\/g, '/');
+                const filename = normalizedPath.split('/').pop();
+                const encodedFilename = encodeURIComponent(filename);
+                const imageUrl = `/api/images/${encodedFilename}`;
+                const tags = img.text_indexes.length > 0
+                    ? img.text_indexes.slice(0, 2).map(t => `<span class="badge bg-light text-primary border-0 x-small">${t}</span>`).join(' ')
+                    : '<span class="text-muted small">无标签</span>';
+
+                return `
+                    <div class="image-card">
+                        <img src="${imageUrl}" alt="图片" onclick="showImageDetails('${img.id}')">
+                        <div class="image-actions">
+                            <button class="action-btn" onclick="copyImage('${imageUrl}')" title="复制图片">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                            <button class="action-btn" onclick="downloadImage('${imageUrl}', '${filename}')" title="下载图片">
+                                <i class="bi bi-download"></i>
+                            </button>
+                            <button class="action-btn" onclick="showImageDetails('${img.id}')" title="查看详情">
+                                <i class="bi bi-info-circle"></i>
+                            </button>
+                        </div>
+                        <div class="image-info">
+                            <div class="image-filename">${filename}</div>
+                            <div class="d-flex gap-1">${tags}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getAllImages() {
+            fetch('/api/images')
+                .then(res => res.json())
+                .then(data => displayAllImages(data.images || []));
+        }
+
+        function showImageDetails(id) {
+            currentImageId = id;
+            fetch('/api/images')
+                .then(res => res.json())
+                .then(data => {
+                    const img = data.images.find(i => i.id === id);
+                    if (img) {
+                        const normalizedPath = String(img.image_path || '').replace(/\\/g, '/');
+                        const filename = normalizedPath.split('/').pop();
+                        const encodedFilename = encodeURIComponent(filename);
+                        document.getElementById('modal-filename').innerText = filename;
+                        document.getElementById('modal-image').src = `/api/images/${encodedFilename}`;
+                        document.getElementById('modal-text-indexes').value = img.text_indexes.join(', ');
+                        new bootstrap.Modal(document.getElementById('image-modal')).show();
+                    }
+                });
+        }
+
+        document.getElementById('save-text-indexes').addEventListener('click', () => {
+            const tags = document.getElementById('modal-text-indexes').value.split(',').map(t => t.trim()).filter(t => t);
+            fetch(`/api/images/${currentImageId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text_indexes: tags })
+            })
+            .then(res => res.json())
+            .then(() => {
+                bootstrap.Modal.getInstance(document.getElementById('image-modal')).hide();
+                getAllImages();
+            });
+        });
+
+        document.getElementById('delete-image-btn').addEventListener('click', () => {
+            if (confirm('确定要从数据库中永久删除这张图片吗？')) {
+                fetch(`/api/images/${currentImageId}`, { method: 'DELETE' })
+                .then(res => res.json())
+                .then(() => {
+                    bootstrap.Modal.getInstance(document.getElementById('image-modal')).hide();
+                    getAllImages();
+                });
+            }
+        });
+
+        document.getElementById('refresh-images').addEventListener('click', getAllImages);
+        window.onload = getAllImages;
+    </script>
+</body>
+</html>
